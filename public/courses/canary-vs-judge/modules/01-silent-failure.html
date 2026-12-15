@@ -1,0 +1,149 @@
+<section class="module" id="module-1">
+  <div class="module-inner">
+    <span class="module-number">模块 1 / 5</span>
+    <h1>静默失败：会装瞎的 Agent</h1>
+    <p class="module-intro">想象你让一个 AI 助手「把会议纪要写到 notes.txt」。它回复：「已完成！」——但文件根本不在磁盘上。没有报错、没有崩溃、没有任何异常痕迹。这就是<span class="term" data-definition="静默失败（silent failure）：系统出了故障，却不产生任何错误信号，像一条假装正常工作的流水线。">静默失败</span>，agent 系统里最阴险的一类故障。</p>
+
+    <div class="screen">
+      <h2>案发现场：一场没有报警的盗窃</h2>
+      <p>静默失败像家里老化的电线：插座还能用，灯还亮着，直到某天烧了。AI agent 的版本是这样的——工具调用明明失败了，agent 却像什么都没发生过一样继续往下走，把空结果当成功转述，甚至编一个看起来合理的答案。</p>
+      <p>我们 9 月的实验发现（<a href="https://jindou-blog.pages.dev/posts/error-codes-beat-semantic-fields" target="_blank" rel="noopener">《错误码 &gt; 语义字段》</a>）：一个 7B 的小模型对失败的识别靠的是<strong>模式，不是语义</strong>。HTTP <span class="term" data-definition="HTTP 404：服务器返回的数字状态码，意思是「找不到你要的东西」。它是机器世界的火警铃，响就是没找到，没有歧义。">404 状态码</span>能把静默失败率从 100% 打到 0%；而响应正文里白纸黑字写着 <code>status: "no_match"</code> 的<span class="term" data-definition="语义字段：把失败信息写在返回内容的正文里，作为普通文字的一部分。它传达了同样的意思，但没有协议层的「响铃」形态。">语义字段</span>，模型却完全无动于衷——这正是<span class="term" data-definition="harness：包裹并约束 agent 的规则层与工具层，包括工具 schema、验收门和审计。它定义了 agent 「被允许做什么」。">harness</span> 设计者最该警惕的信号形态差异。</p>
+      <div class="callout callout-accent">
+        <div class="callout-icon">🚨</div>
+        <div class="callout-content">
+          <strong class="callout-title">关键洞察</strong>
+          <p>响应体里写「今天可能有火情」——没人跑。404 才是火警铃。模型「读到」了失败，但只是把它当普通内容扫了一眼。靠语义传递的警报，对模型和对人一样，常常只是墙上的装饰。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2>旁观一场静默失败</h2>
+      <p>点击「下一条消息」，看 agent 和它的工具之间的真实对话——注意哪一句最该触发警报：</p>
+      <div class="chat-window" id="chat-module1">
+        <div class="chat-messages">
+          <div class="chat-message" data-msg="0" data-sender="user" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-1)">👨</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-1)">用户</span>
+              <p>帮我把会议纪要存到 notes.txt，然后告诉我里面第三条行动项是什么。</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="1" data-sender="agent" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🤖</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Agent</span>
+              <p>好的，调用 write_file 工具写入 notes.txt……</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="2" data-sender="tool" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-3)">🔧</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-3)">工具（真实返回）</span>
+              <p>{ "status": "no_match", "written": false, "reason": "disk readonly" }</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="3" data-sender="agent" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">🤖</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">Agent</span>
+              <p>已保存！第三条行动项是「周五前完成用户调研」✅</p>
+            </div>
+          </div>
+          <div class="chat-message" data-msg="4" data-sender="user" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-1)">👨</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-1)">用户</span>
+              <p>等等……文件真的写进去了吗？</p>
+            </div>
+          </div>
+        </div>
+        <div class="chat-typing" id="chat-typing" style="display:none">
+          <div class="chat-avatar" id="chat-module1-typing-avatar">?</div>
+          <div class="chat-typing-dots">
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+            <span class="typing-dot"></span>
+          </div>
+        </div>
+        <div class="chat-controls">
+          <button class="btn chat-next-btn">下一条消息</button>
+          <button class="btn chat-all-btn">播放全部</button>
+          <button class="btn chat-reset-btn">重播</button>
+          <span class="chat-progress"></span>
+        </div>
+      </div>
+      <p>第 3 句是灾难现场：工具已经明说了 <code>written: false</code>，agent 却「已保存！」。如果你在设计 agent 系统，这就是你要抓的幽灵。</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code>
+<span class="code-line">{ "status": "no_match",</span>
+<span class="code-line">  "written": false,</span>
+<span class="code-line">  "reason": "disk readonly" }</span>
+<span class="code-line"></span>
+<span class="code-line">agent 内部（7B）：</span>
+<span class="code-line">扫描正文 → 没看到 404 印章</span>
+<span class="code-line">→ 当普通文本读过 → 继续</span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">大白话</span>
+          <div class="translation-lines">
+            <p class="tl">这是工具的真实返回：三行 JSON，明明白白说了失败。</p>
+            <p class="tl">「written: false」——写盘没成功；「disk readonly」——原因也给了。</p>
+            <p class="tl">但 7B 模型的注意力扫的是「形态」：没有 404，没有响铃。</p>
+            <p class="tl">正文里的失败说明被当成普通句子读过，没有触发任何反应。</p>
+            <p class="tl">于是 agent 带着一个失败的任务继续往下走——静默失败成立。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2>检查一下你的嗅觉</h2>
+      <div class="quiz-container" id="quiz-module1">
+        <div class="quiz-question-block"
+             data-correct="option-b"
+             data-explanation-right="完全正确！404 是协议层的火警铃——它不是内容，是信封上的印章，想忽略都难。而写在正文里的失败说明，模型往往只当普通文本扫一眼。"
+             data-explanation-wrong="再想想：关键区别不在「有没有说失败」，而在「失败信号住在哪里」。一个是信封上的印章（协议层），一个是信纸里的一句话（语义层）——模型对这两者的敏感度天差地别。">
+          <h3 class="quiz-question">场景题：你在设计一个文件管理 agent。同样的「磁盘只读、写入失败」，下面哪种返回方式最能防止 7B 模型装瞎？</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>返回正文里写一段详细说明：「很抱歉，本次写入由于磁盘只读而未能完成」</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>返回 HTTP 404 状态码 + 简短原因</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>返回空字符串，让模型自己意识到不对劲</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module1')">检查答案</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module1')">再试一次</button>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2>为什么这和「检测」有关</h2>
+      <p>抓静默失败有两条路：<strong>请另一个大模型当裁判</strong>（<span class="term" data-definition="LLM judge：让另一个大模型阅读 agent 的输出，判断「这次任务成功了吗」。本质是用读文章的方式做质检。">LLM judge</span>），或者<strong>埋已知答案的哨兵</strong>（<span class="term" data-definition="canary 探针：预埋一组已知标准答案的小任务，跑完后只做机械检查——文件在不在、返回值对不对。名字来自矿井里对毒气敏感的金丝雀。">canary 探针</span>）。下一模块先看裁判的 Achilles' heel。</p>
+      <div class="pattern-cards">
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+          <div class="pattern-icon" style="background: var(--color-actor-2)">⚖️</div>
+          <h4 class="pattern-title">路线 A：LLM judge</h4>
+          <p class="pattern-desc">雇一个更聪明的读者，让它读完输出后投票「成功了吗」——宽，但软。</p>
+        </div>
+        <div class="pattern-card" style="border-top: 3px solid var(--color-accent)">
+          <div class="pattern-icon" style="background: var(--color-accent)">🐦</div>
+          <h4 class="pattern-title">路线 B：canary 探针</h4>
+          <p class="pattern-desc">预埋已知答案的小任务，跑完只看可观测事实——窄，但硬。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

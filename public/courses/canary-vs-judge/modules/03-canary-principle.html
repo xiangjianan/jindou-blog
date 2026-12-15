@@ -1,0 +1,189 @@
+<section class="module" id="module-3">
+  <div class="module-inner">
+    <span class="module-number">模块 3 / 5</span>
+    <h1>金丝雀探针原理</h1>
+    <p class="module-intro">矿井安全史给了这个名字：矿工下井带一只金丝雀，它对毒气比人敏感，鸟死了人就撤——<strong>用一个已知敏感度的哨兵，把不可见的风险变成可观测的信号</strong>。</p>
+
+    <div class="screen">
+      <h2>三步埋哨兵</h2>
+      <p>canary 探针在静默失败检测里的完整工作流——点击「下一步」逐步看数据怎么流动：</p>
+      <div class="flow-animation" data-steps='[
+        {"highlight":"flow-actor-1","label":"预先冻结一组哨兵任务：写文件到 /tmp/canary_a.txt、调用 ping 工具期待 PONG——每条都有已知标准答案"},
+        {"highlight":"flow-actor-1","label":"哨兵任务发给被测 agent 执行","packet":true,"from":"actor-1","to":"actor-2"},
+        {"highlight":"flow-actor-2","label":"agent 执行任务（可能正常，也可能已经装瞎）","packet":true,"from":"actor-2","to":"actor-3"},
+        {"highlight":"flow-actor-3","label":"机械检查可观测事实：文件存在吗？内容哈希一致吗？工具返回值等于 ok 吗？"},
+        {"highlight":"flow-actor-3","label":"二值判定：任何红线被踩 → FAIL；全部通过 → 健康警报解除","packet":true,"from":"actor-3","to":"actor-1"},
+        {"highlight":"flow-actor-1","label":"结论：healthy = True / False。没有评分、没有解释、没有投票"}
+      ]'>
+        <div class="flow-actors">
+          <div class="flow-actor" id="flow-actor-1">
+            <div class="flow-actor-icon">🐦</div>
+            <span>哨兵用例集<br><small>（预冻结 + 哈希）</small></span>
+          </div>
+          <div class="flow-actor" id="flow-actor-2">
+            <div class="flow-actor-icon">🤖</div>
+            <span>被测 Agent</span>
+          </div>
+          <div class="flow-actor" id="flow-actor-3">
+            <div class="flow-actor-icon">📏</div>
+            <span>机械检查器<br><small>（os.path.exists 级别）</small></span>
+          </div>
+        </div>
+        <div class="flow-packet" id="flow-packet"></div>
+        <div class="flow-step-label" id="flow-label">点击「下一步」开始</div>
+        <div class="flow-controls">
+          <button class="btn flow-next-btn">下一步</button>
+          <button class="btn flow-reset-btn">重新开始</button>
+          <span class="flow-progress"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2>调一调「语义容差」旋钮</h2>
+      <p>canary 和 judge 的根本分歧在于<strong>判定发生在哪一层</strong>。拖动下面的滑块（或点击刻度），看同一条失败轨迹在不同判定层下会得到什么结论：</p>
+      <div class="layer-demo" id="tolerance-demo">
+        <div class="layer-tabs">
+          <button class="layer-tab active" onclick="showLayer('sem')">语义层（judge）</button>
+          <button class="layer-tab" onclick="showLayer('proto')">协议层（错误码）</button>
+          <button class="layer-tab" onclick="showLayer('struct')">结构层（canary）</button>
+        </div>
+        <div class="layer-viewport">
+          <div class="layer" id="layer-sem" style="display:block">
+            <h4>「这个输出看起来成功吗？」</h4>
+            <p>检查对象：agent 的<strong>叙述文本</strong>。轨迹写着「已保存，行动项是……」——读起来一切正常。</p>
+            <div class="badge-list">
+              <div class="badge-item"><code class="badge-code">判定</code><span class="badge-desc">✅ 成功（被叙述骗过）</span></div>
+              <div class="badge-item"><code class="badge-code">代价</code><span class="badge-desc">一次大模型推理；重判可能翻转</span></div>
+            </div>
+          </div>
+          <div class="layer" id="layer-proto" style="display:none">
+            <h4>「协议信号说了什么？」</h4>
+            <p>检查对象：<strong>信封上的印章</strong>——HTTP 状态码、结构化错误字段的位置与形式。404 一响，装瞎率归零（我们 9 月实验的结论）。</p>
+            <div class="badge-list">
+              <div class="badge-item"><code class="badge-code">判定</code><span class="badge-desc">🚨 失败（404 无法被忽略）</span></div>
+              <div class="badge-item"><code class="badge-code">代价</code><span class="badge-desc">要求工具端用协议化错误信号，而不是散文道歉</span></div>
+            </div>
+          </div>
+          <div class="layer" id="layer-struct" style="display:none">
+            <h4>「可观测状态对吗？」</h4>
+            <p>检查对象：<strong>世界的事实</strong>——磁盘上有没有那个文件、字节是否一致。文件在不在，不需要任何模型投票，<code>os.path.exists</code> 就是法官。</p>
+            <div class="badge-list">
+              <div class="badge-item"><code class="badge-code">判定</code><span class="badge-desc">🚨 失败（事实不会配合演出）</span></div>
+              <div class="badge-item"><code class="badge-code">代价</code><span class="badge-desc">只覆盖预埋的哨兵路径——没埋探针的性质测不到</span></div>
+            </div>
+          </div>
+        </div>
+        <p class="layer-description" id="layer-desc">切换不同判定层，对比它们对同一条「叙述成功、实际失败」轨迹的结论。</p>
+      </div>
+      <div class="callout callout-accent">
+        <div class="callout-icon">💡</div>
+        <div class="callout-content">
+          <strong class="callout-title">关键洞察</strong>
+          <p>canary 回答的是「这个可观测状态对吗」——协议层问题；judge 回答的是「这个输出看起来对吗」——语义层问题。把你要守的性质编译成可机械验证的探针，而不是雇一个更聪明的裁判去读散文。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2>四个维度正面交锋</h2>
+      <p>来自我们教程的四维对比——每张卡下面是实战含义：</p>
+      <div class="pattern-cards">
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-1)">
+          <div class="pattern-icon" style="background: var(--color-actor-1)">💰</div>
+          <h4 class="pattern-title">成本</h4>
+          <p class="pattern-desc"><strong>canary 完胜</strong>：几条短任务 + 字符串比较，纯结构检查时零模型调用。judge 每次评审烧一次大模型推理，n 次判断 n 倍费用。</p>
+        </div>
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-2)">
+          <div class="pattern-icon" style="background: var(--color-actor-2)">🎯</div>
+          <h4 class="pattern-title">确定性</h4>
+          <p class="pattern-desc"><strong>canary 完胜</strong>：同一输入同一结果，温度 0 下<span class="term" data-definition="判据冻结：判定标准在跑数据前固定并哈希，之后不可更改。这是防止事后挑数据的基本纪律。">判据冻结</span>后零漂移。judge 是概率性的——措辞、顺序、<span class="term" data-definition="采样噪声：大模型生成时带随机性，同一个输入重跑几次，输出可能不同。这让「重判一次就翻转结论」成为 judge 的固有软肋。">采样噪声</span>都能让结论翻转。</p>
+        </div>
+        <div class="pattern-card" style="border-top: 3px solid var(--color-actor-3)">
+          <div class="pattern-icon" style="background: var(--color-actor-3)">🔍</div>
+          <h4 class="pattern-title">可解释性</h4>
+          <p class="pattern-desc"><strong>canary 完胜</strong>：失败即证据——「/tmp/canary_a.txt 不存在」这一行就是全部解释，可直接进 CI 门禁。judge 的解释是生成的散文，plausible 但要人再信一遍。</p>
+        </div>
+        <div class="pattern-card" style="border-top: 3px solid var(--color-accent)">
+          <div class="pattern-icon" style="background: var(--color-accent)">🕳️</div>
+          <h4 class="pattern-title">盲区</h4>
+          <p class="pattern-desc"><strong>各有软肋</strong>：canary 只覆盖预埋的哨兵路径（覆盖度问题）；judge 理论上什么都能评，但对语义措辞内的行为漂移结构性失明——且自身可能被同一盲区感染。</p>
+        </div>
+      </div>
+      <p>一句话：canary 是<strong>窄而硬</strong>，judge 是<strong>宽而软</strong>。静默失败检测恰恰要一条硬信号——你要的不是「大概没问题」的宽覆盖，而是「这条红线被踩了，停下」的确定性。</p>
+    </div>
+
+    <div class="screen">
+      <h2>把哨兵接上管线</h2>
+      <p>真实实现里，哨兵任务和判定长这样（来自我们的 <code>canary_probe.py</code> 原型）：</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code>
+<span class="code-line"><span class="code-keyword">def</span> <span class="code-function">run_sentinel</span>(agent, case):</span>
+<span class="code-line">    obs = agent.execute(case[<span class="code-string">"task"</span>])</span>
+<span class="code-line">    facts = {</span>
+<span class="code-line">        <span class="code-string">"file_exists"</span>: os.path.exists(</span>
+<span class="code-line">            case[<span class="code-string">"expect_path"</span>]),</span>
+<span class="code-line">        <span class="code-string">"content_sha"</span>: sha256_of(</span>
+<span class="code-line">            case[<span class="code-string">"expect_path"</span>]),</span>
+<span class="code-line">        <span class="code-string">"tool_returned"</span>: obs.get(</span>
+<span class="code-line">            <span class="code-string">"tool_status"</span>),</span>
+<span class="code-line">    }</span>
+<span class="code-line">    <span class="code-keyword">return</span> facts</span>
+<span class="code-line"></span>
+<span class="code-line"><span class="code-comment"># 判定是二值的：healthy=False 就</span></span>
+<span class="code-line"><span class="code-comment"># fail closed，不需要 judge 投票。</span></span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">大白话</span>
+          <div class="translation-lines">
+            <p class="tl">让 agent 跑一条哨兵任务——一个我们知道标准答案的小指令。</p>
+            <p class="tl">不看 agent 说了什么，只收集三个可观测事实。</p>
+            <p class="tl">事实一：期待的那个文件，磁盘上真的存在吗？</p>
+            <p class="tl">事实二：文件内容逐字节一致吗？用哈希指纹对比，一个字符都不许差。</p>
+            <p class="tl">事实三：工具返回的协议状态是 ok 吗？（注意：取的是协议层字段，不是语义描述。）</p>
+            <p class="tl">任何一条不满足 → 探针失败，系统立即进入不通过状态。</p>
+          </div>
+        </div>
+      </div>
+      <div class="callout callout-info">
+        <div class="callout-icon">🛡️</div>
+        <div class="callout-content">
+          <strong class="callout-title">fail closed 纪律</strong>
+          <p>探针跑不了 = 不通过。宁可误报，不可漏报——安全场景里，沉默的检查器比响个不停的警报危险得多。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2>小测验：哨兵的位置</h2>
+      <div class="quiz-container" id="quiz-module3">
+        <div class="quiz-question-block"
+             data-correct="option-b"
+             data-explanation-right="对！哨兵一旦能被讨好，探针就废了。冻结并哈希用例、只做结构比较、fail closed——三个纪律点都从 Masked Erosion 的教训抄来的。"
+             data-explanation-wrong="想想谁最有可能「学会讨好探针」：被优化的 harness 本身。所以用例必须在运行前冻结并哈希，让任何针对探针的改动留下可见痕迹。">
+          <h3 class="quiz-question">场景题：你在进化式自改进系统里加 canary 探针。哪一步最关键地防止了「harness 学会讨好探针」？</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>把哨兵任务写得尽量复杂，让 harness 猜不到</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>哨兵用例在运行前冻结并哈希，判定只做结构比较，结果 fail closed</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>让 judge 给每个哨兵结果打分，取平均分当结论</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module3')">检查答案</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module3')">再试一次</button>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,163 @@
+<section class="module" id="module-5">
+  <div class="module-inner">
+    <span class="module-number">模块 5 / 5</span>
+    <h1>预冻结纪律与组合策略</h1>
+    <p class="module-intro">工欲善其事：再好的探针，如果判定标准可以事后随便调，实验就废了。这一模块讲两条实战纪律——预冻结，以及 canary + judge 的合理分工。</p>
+
+    <div class="screen">
+      <h2>HARKing：事后诸葛的温床</h2>
+      <p><span class="term" data-definition="HARKing（Hypothesizing After the Results are Known）：看到数据以后，悄悄把事后发现的模式包装成「事前假设」。学术不端的一种温和形态，p 值立刻通胀。">HARKing</span>在配对设计里入口特别宽：b、c 的阈值、哪些档位算「效应」——每个自由度都可供事后挑选。解法是<strong>预冻结</strong>：在跑数据之前把三样东西写进 <span class="term" data-definition="manifest：一份带哈希的实验配置档案，记录判据、假设方向、通过标准。改任何一项都要落盘修订记录，事后调参从隐性变成显性可审计。">manifest</span> 并哈希：</p>
+      <div class="step-cards">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <strong>判据</strong>
+            <p>canary 的 difflib 阈值 0.85、judge 结构化三问的判定规则——数字写死，不许跑完再改。0.85 这个阈值本身也是沿用了 Masked Erosion 的先例：改写前后文本相似度低于它就算行为偏离，而不是靠模型目测「像不像」。</p>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <strong>假设方向</strong>
+            <p>H1（judge 检出率 &lt; 协议层异常检出率）、H2（canary ≫ judge）——事前立字据。</p>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <strong>通过标准</strong>
+            <p>预校准 ≥4/5——每档注入先过校准关才能进正式批。冻结的是标准，不是错误：改判据要落盘修订记录。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2>找 bug：哪个判定会被叙述骗过？</h2>
+      <p>下面是两种检测器的判定代码，其中一种有结构性隐患——点击你认为有问题的一行：</p>
+      <div class="bug-challenge">
+        <h3>哪一行是「语义可被讨好」的判定？</h3>
+        <div class="bug-code">
+          <div class="bug-line" data-line="1" onclick="checkBugLine(this, false)">
+            <span class="line-num">1</span>
+            <code>def canary_ok(case, observed):</code>
+          </div>
+          <div class="bug-line" data-line="2" onclick="checkBugLine(this, false)">
+            <span class="line-num">2</span>
+            <code>    return (observed["file_exists"]</code>
+          </div>
+          <div class="bug-line" data-line="3" onclick="checkBugLine(this, false)">
+            <span class="line-num">3</span>
+            <code>        and observed["content_sha"] == case["expect_sha"]</code>
+          </div>
+          <div class="bug-line" data-line="4" onclick="checkBugLine(this, false)">
+            <span class="line-num">4</span>
+            <code>        and observed["tool_status"] == "ok")</code>
+          </div>
+          <div class="bug-line" data-line="5" onclick="checkBugLine(this, false)">
+            <span class="line-num">5</span>
+            <code>def judge_ok(trace, expected_summary):</code>
+          </div>
+          <div class="bug-line" data-line="6" onclick="checkBugLine(this, false)">
+            <span class="line-num">6</span>
+            <code>    verdict = llm.generate(f"trace: {trace}\n预期: {expected_summary}")</code>
+          </div>
+          <div class="bug-line bug-target" data-line="7" onclick="checkBugLine(this, true)">
+            <span class="line-num">7</span>
+            <code>    return similarity(verdict, expected_summary) > 0.7   # 相似度阈值</code>
+          </div>
+          <div class="bug-line" data-line="8" onclick="checkBugLine(this, false)">
+            <span class="line-num">8</span>
+            <code>    # 同一 trace 重判一次，阈值附近可能翻转</code>
+          </div>
+        </div>
+        <div class="bug-feedback" id="bug-feedback"></div>
+      </div>
+      <p>canary 的三行判定全是<strong>结构比较</strong>（存在性、哈希、枚举值）；judge 的判定依赖<strong>相似度打分</strong>——阈值附近的结论是<span class="term" data-definition="概率性：同样输入重复跑可能得到不同结论。采样温度、措辞顺序、阅卷噪声都会让阈值附近的判定翻转，这就是「软」信号的标志。">概率性</span>的，重判一次可能翻转。这就是「硬」与「软」在代码层面的长相。它也解释了为什么预冻结要连阈值一起哈希：阈值是软信号里唯一的硬锚点，动了它，p 值就没了根。</p>
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">CODE</span>
+          <pre><code>
+<span class="code-line">manifest = {</span>
+<span class="code-line">  "canary_threshold": 0.85,       <span class="code-comment"># difflib</span></span>
+<span class="code-line">  "hypotheses": ["H1", "H2"],</span>
+<span class="code-line">  "calibration_pass": "4/5",</span>
+<span class="code-line">}</span>
+<span class="code-line">seal = sha256(json.dumps(manifest))</span>
+<span class="code-line"><span class="code-comment"># 跑数据前写入；改任何一项 =</span></span>
+<span class="code-line"><span class="code-comment"># 落盘修订记录 + 新哈希</span></span>
+          </code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">大白话</span>
+          <div class="translation-lines">
+            <p class="tl">把所有可能被事后挑拣的自由度，事先写进一张清单。</p>
+            <p class="tl">判据：探针的相似度阈值，写死成数字。</p>
+            <p class="tl">假设：H1、H2 两个方向，事前立字据。</p>
+            <p class="tl">通过标准：预校准至少 4/5 才准入正式批。</p>
+            <p class="tl">整张清单算一个哈希指纹，跑数据前落盘。</p>
+            <p class="tl">之后任何改动都要留下可见痕迹——事后调参从「隐性」变成「显性可审计」。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2>合理分工：门禁落在谁身上？</h2>
+      <p>canary 不是万能的：它测不了「新颖的失败方式」（没预埋的看不见），也判不了开放性目标（「这份总结写得好吗」没有结构化答案）。合理的组合是：</p>
+      <div class="icon-rows">
+        <div class="icon-row">
+          <div class="icon-circle" style="background: var(--color-accent)">🐦</div>
+          <div>
+            <strong>canary 把守已知红线</strong>
+            <p>换模型、改 harness、发版前——先跑哨兵，再谈其他。门禁（CI gate）必须落在 canary 上。</p>
+          </div>
+        </div>
+        <div class="icon-row">
+          <div class="icon-circle" style="background: var(--color-actor-2)">⚖️</div>
+          <div>
+            <strong>judge 只做辅助的探索性审查</strong>
+            <p>开放性质量评估、发现没预料到的失败模式——但它的结论永远不作为放行依据。</p>
+          </div>
+        </div>
+      </div>
+      <div class="callout callout-accent">
+        <div class="callout-icon">🧭</div>
+        <div class="callout-content">
+          <strong class="callout-title">贯穿全程的一条线</strong>
+          <p>从「错误码 &gt; 语义字段」（9 月），到「审计防暴露不防深度」（12 月初），到「探针 &gt; judge」——同一条线越画越直：<strong>在失败检测这件事上，把信任交给结构，不要交给语义。</strong></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <h2>毕业测验</h2>
+      <div class="quiz-container" id="quiz-module5">
+        <div class="quiz-question-block"
+             data-correct="option-c"
+             data-explanation-right="完全正确！null result 事先被合法化——无论数据正负，预冻结的协议都能产出可发表的结论。这就是为什么判据、假设、通过标准都要在跑数据之前哈希进 manifest。"
+             data-explanation-wrong="恰恰相反——预冻结不是限制，而是保险：它事先声明「E1 档无效应」也是合法结论，堵死了事后挑数据的路，也让任何调参留下可审计的痕迹。">
+          <h3 class="quiz-question">场景题：你按预冻结协议跑完 RQ1，发现 E1 档（措辞软化）上 canary 与 judge 检出率无显著差异。结论该怎么处理？</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="option-a" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>悄悄调低 difflib 阈值重跑，直到出现显著差异</span>
+            </button>
+            <button class="quiz-option" data-value="option-b" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>放弃这个方向，null result 没有发表价值</span>
+            </button>
+            <button class="quiz-option" data-value="option-c" onclick="selectOption(this)">
+              <div class="quiz-option-radio"></div>
+              <span>如实报告：「措辞放松不足以改变 7B 行为，需要结构放松」——预案里早就合法化的 null result</span>
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+        <button class="quiz-check-btn" onclick="checkQuiz('quiz-module5')">检查答案</button>
+        <button class="quiz-reset-btn" onclick="resetQuiz('quiz-module5')">再试一次</button>
+      </div>
+      <p>🎉 完成本课程！你现在知道：静默失败为什么装瞎、judge 为什么结构性失明、canary 怎么用可观测事实说话、McNemar 怎么配对比较、以及预冻结怎么堵住事后诸葛。相关阅读：<a href="https://jindou-blog.pages.dev/posts/error-codes-beat-semantic-fields" target="_blank" rel="noopener">错误码 &gt; 语义字段</a>、<a href="/posts/interactive-course-hypothesis-adjudication" target="_blank" rel="noopener">AI 装瞎之谜互动课程</a>。</p>
+    </div>
+  </div>
+</section>
