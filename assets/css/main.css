@@ -1,49 +1,54 @@
-/* jindou-blog · 极简工程编辑风 design tokens
-   旧变量名全部保留（后台 MarkdownEditor 仍在引用），只更新值、新增 token。 */
+/* jindou-blog · Independent AI Research Lab Monograph design tokens
+   保留所有既有变量名以确保后台 MarkdownEditor 等组件完全兼容。 */
 
 :root {
-  /* 旧名保留，值更新 */
-  --color-bg: #ffffff;
-  --color-bg-subtle: #f7f8fa;          /* 新 */
+  --color-bg: #faf8f4;
+  --color-bg-subtle: #f2eee6;
   --color-card-bg: #ffffff;
-  --color-primary: #2563eb;
-  --color-primary-dark: #1d4ed8;
-  --color-accent: #2563eb;
-  --color-text: #17181c;
-  --color-text-secondary: #52525b;
-  --color-text-muted: #a1a1aa;
-  --color-border: #e4e4e7;
-  --color-border-strong: #d4d4d8;      /* 新 */
+  --color-primary: #b84a2e;
+  --color-primary-dark: #963921;
+  --color-primary-soft: rgba(184, 74, 46, 0.09);
+  --color-accent: #24577a;
+  --color-accent-soft: rgba(36, 87, 122, 0.08);
+  --color-text: #161513;
+  --color-text-secondary: #56524b;
+  --color-text-muted: #8a847a;
+  --color-border: #e5dfd3;
+  --color-border-strong: #cfc7b8;
   --color-white: #ffffff;
-  --color-header-bg: rgba(255, 255, 255, 0.82);
-  --color-code-bg: #0d1117;            /* 代码块恒定深色 */
-  --color-code-text: #e6edf3;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --color-header-bg: rgba(250, 248, 244, 0.86);
+  --color-code-bg: #141413;
+  --color-code-text: #eceae3;
+  --shadow-sm: 0 1px 2px rgba(22, 21, 19, 0.04);
+  --shadow-md: 0 12px 32px rgba(22, 21, 19, 0.06);
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --transition: all 0.18s ease;
-  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; /* 新 */
+  --radius-md: 14px;
+  --transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  --font-serif: 'Newsreader', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   color-scheme: light;
 }
 
 html.dark {
-  --color-bg: #0c0d10;
-  --color-bg-subtle: #14161b;
-  --color-card-bg: #14161b;
-  --color-primary: #60a5fa;
-  --color-primary-dark: #3b82f6;
-  --color-accent: #60a5fa;
-  --color-text: #e7e9ee;
-  --color-text-secondary: #9ba1ad;
-  --color-text-muted: #626a76;
-  --color-border: #22262e;
-  --color-border-strong: #2e3440;
-  --color-header-bg: rgba(12, 13, 16, 0.82);
-  --color-code-bg: #10141b;
-  --color-code-text: #dbe4f0;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --color-bg: #0e0e0d;
+  --color-bg-subtle: #161614;
+  --color-card-bg: #151513;
+  --color-primary: #e08d58;
+  --color-primary-dark: #f0a474;
+  --color-primary-soft: rgba(224, 141, 88, 0.13);
+  --color-accent: #6eb5c2;
+  --color-accent-soft: rgba(110, 181, 194, 0.12);
+  --color-text: #eceae2;
+  --color-text-secondary: #a19c91;
+  --color-text-muted: #6c685f;
+  --color-border: #252420;
+  --color-border-strong: #35332d;
+  --color-header-bg: rgba(14, 14, 13, 0.85);
+  --color-code-bg: #121210;
+  --color-code-text: #e6e3da;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 
@@ -54,16 +59,21 @@ html.dark {
 }
 
 html {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--color-text);
   background-color: var(--color-bg);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   min-height: 100vh;
   transition: background-color 0.25s ease, color 0.25s ease;
+  background-image: radial-gradient(circle at 50% -10%, var(--color-primary-soft), transparent 46%);
+  background-repeat: no-repeat;
 }
 
 a {
@@ -76,13 +86,10 @@ img {
   height: auto;
 }
 
-button {
-  font-family: inherit;
-}
-
+button,
 input,
-textarea,
-button {
+textarea {
+  font-family: inherit;
   font-size: inherit;
 }
 
@@ -96,12 +103,8 @@ button {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border);
+  background: var(--color-border-strong);
   border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
 }
 
 ::selection {
@@ -110,7 +113,7 @@ button {
 }
 
 html.dark ::selection {
-  color: #0c0d10;
+  color: #0e0e0d;
 }
 
 :focus-visible {
@@ -119,11 +122,10 @@ html.dark ::selection {
   border-radius: 4px;
 }
 
-/* Utility classes */
 .container {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 28px;
 }
 
 .text-center {
@@ -138,7 +140,8 @@ html.dark ::selection {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.5rem 1rem;
+  gap: 6px;
+  padding: 0.55rem 1.05rem;
   border-radius: var(--radius-sm);
   font-weight: 500;
   transition: var(--transition);
@@ -157,7 +160,7 @@ html.dark ::selection {
 
 .btn-outline {
   background: transparent;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   color: var(--color-text);
 }
 
@@ -168,11 +171,14 @@ html.dark ::selection {
 
 @media (max-width: 640px) {
   .container {
-    padding: 0 16px;
+    padding: 0 18px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
