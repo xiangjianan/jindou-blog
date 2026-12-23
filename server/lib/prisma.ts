@@ -32,7 +32,14 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
 
-export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter: adapterFromEnv() })
+export const prisma =
+  process.env.PREVIEW_FROM_CONTENT === '1'
+    ? (new Proxy({}, {
+        get() {
+          throw new Error('Prisma is disabled in PREVIEW_FROM_CONTENT=1 mode')
+        }
+      }) as unknown as PrismaClient)
+    : (globalForPrisma.prisma ?? new PrismaClient({ adapter: adapterFromEnv() }))
 
 if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = prisma

@@ -1,36 +1,73 @@
 <template>
-  <article class="post">
-    <NuxtLink to="/" class="back-link">← 全部文章</NuxtLink>
+  <div class="post-page">
+    <div class="reading-progress" :style="{ width: `${progress}%` }" aria-hidden="true"></div>
 
-    <header class="post-header">
-      <span class="chip">{{ post.category }}</span>
-      <h1>{{ post.title }}</h1>
-      <p class="meta">{{ formatDate(post.createdAt) }} · 约 {{ readMinutes }} 分钟 · {{ charCount }} 字</p>
-    </header>
+    <article v-if="post" class="post">
+      <div class="post-top-nav">
+        <NuxtLink to="/" class="back-link">← 返回研究院首页</NuxtLink>
+        <span class="slug-code">/{{ post.slug }}</span>
+      </div>
 
-    <div class="cover-image" v-if="post.coverImage">
-      <img :src="post.coverImage" :alt="post.title" />
-    </div>
+      <header class="post-header">
+        <div class="header-kicker">
+          <span class="chip">{{ post.category }}</span>
+          <span class="meta">{{ formatDate(post.createdAt) }}</span>
+        </div>
+        <h1>{{ post.title }}</h1>
+        <p v-if="post.excerpt" class="post-lead">{{ post.excerpt }}</p>
+        <div class="meta-bar">
+          <span>约 {{ readMinutes }} 分钟阅读</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ charCount.toLocaleString() }} 字</span>
+          <span aria-hidden="true">·</span>
+          <span>Jindou Research Monograph</span>
+        </div>
+      </header>
 
-    <div class="content" v-html="renderedContent"></div>
+      <div v-if="post.coverImage" class="cover-image">
+        <img :src="post.coverImage" :alt="post.title" />
+      </div>
 
-    <div class="tags" v-if="post.tags">
-      <span v-for="tag in post.tags.split(',')" :key="tag" class="chip tag-chip">{{ tag.trim() }}</span>
-    </div>
+      <div class="content" v-html="renderedContent"></div>
 
-    <footer class="post-footer">
-      <NuxtLink to="/" class="back-link">← 返回全部文章</NuxtLink>
-    </footer>
-  </article>
+      <div v-if="tagList.length" class="tags">
+        <span v-for="tag in tagList" :key="tag" class="chip tag-chip"># {{ tag }}</span>
+      </div>
+
+      <aside class="lab-callout">
+        <div>
+          <p class="callout-kicker">INTERACTIVE LABS</p>
+          <p class="callout-text">除了长文笔记，还可以直接在浏览器中体验《金丝雀与裁判》等 5 门可交互 AI 实验课。</p>
+        </div>
+        <NuxtLink to="/#labs" class="btn btn-outline">前往互动实验室 →</NuxtLink>
+      </aside>
+
+      <footer class="post-footer">
+        <NuxtLink to="/#archive" class="back-link">← 返回研究索引</NuxtLink>
+      </footer>
+    </article>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { marked } from 'marked'
 
+interface FullPost {
+  id: number
+  title: string
+  slug: string
+  excerpt: string
+  content: string
+  coverImage: string | null
+  category: string
+  tags: string | null
+  createdAt: string
+}
+
 const route = useRoute()
 const slug = route.params.slug as string
 
-const { data: post } = await useFetch(`/api/posts/${slug}`)
+const { data: post } = await useFetch<FullPost>(`/api/posts/${slug}`)
 
 if (!post.value) {
   throw createError({ statusCode: 404, statusMessage: 'Post not found' })
@@ -48,6 +85,27 @@ const charCount = computed(() => {
 
 const readMinutes = computed(() => Math.max(1, Math.ceil(charCount.value / 400)))
 
+const tagList = computed(() => {
+  if (!post.value?.tags) return []
+  return post.value.tags
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean)
+})
+
+const progress = ref(0)
+
+onMounted(() => {
+  const onScroll = () => {
+    const doc = document.documentElement
+    const total = doc.scrollHeight - window.innerHeight
+    progress.value = total > 0 ? Math.min(100, Math.max(0, (window.scrollY / total) * 100)) : 0
+  }
+  onScroll()
+  window.addEventListener('scroll', onScroll, { passive: true })
+  onUnmounted(() => window.removeEventListener('scroll', onScroll))
+})
+
 const formatDate = (date: string) => {
   return new Date(date).toLocaleDateString('en-US', {
     year: 'numeric',
@@ -63,15 +121,33 @@ useHead({
 </script>
 
 <style scoped>
+.reading-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
+  background: var(--color-primary);
+  z-index: 200;
+  transition: width 0.08s linear;
+}
+
 .post {
-  max-width: 720px;
+  max-width: 740px;
   margin: 0 auto;
-  padding: 48px 24px 80px;
+  padding: 44px 24px 72px;
+}
+
+.post-top-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .back-link {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--color-text-muted);
   transition: color 0.15s ease;
 }
@@ -80,56 +156,89 @@ useHead({
   color: var(--color-primary);
 }
 
+.slug-code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  opacity: 0.7;
+}
+
 .post-header {
   margin-top: 32px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.header-kicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .chip {
   display: inline-block;
   font-family: var(--font-mono);
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 4px 10px;
+  letter-spacing: 0.06em;
+  padding: 3px 10px;
   border: 1px solid var(--color-border-strong);
   border-radius: 999px;
-  color: var(--color-text-secondary);
-  background: transparent;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
   white-space: nowrap;
-}
-
-.post-header h1 {
-  font-size: clamp(1.75rem, 4vw, 2.375rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-  color: var(--color-text);
-  margin: 16px 0;
 }
 
 .meta {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+
+.post-header h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.85rem, 4vw, 2.55rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.28;
+  color: var(--color-text);
+  margin: 18px 0 14px;
+}
+
+.post-lead {
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--color-text-secondary);
+}
+
+.meta-bar {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 12px;
   color: var(--color-text-muted);
 }
 
 .cover-image {
-  margin: 28px 0;
-  border-radius: 12px;
+  margin: 30px 0;
+  border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--color-border);
 }
 
 .cover-image img {
   width: 100%;
-  height: auto;
   display: block;
 }
 
-/* ---- 正文 prose ---- */
+/* ---- Monograph 正文排版 ---- */
 .content {
-  font-size: 16px;
-  line-height: 1.85;
+  margin-top: 32px;
+  font-size: 16.5px;
+  line-height: 1.88;
   color: var(--color-text);
 }
 
@@ -137,10 +246,15 @@ useHead({
   margin: 1.35em 0;
 }
 
+.content :deep(h1) {
+  display: none;
+}
+
 .content :deep(h2) {
-  font-size: 22px;
+  font-family: var(--font-serif);
+  font-size: 23px;
   font-weight: 600;
-  margin: 2.75em 0 1em;
+  margin: 2.6em 0 0.9em;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--color-border);
   line-height: 1.35;
@@ -149,38 +263,30 @@ useHead({
 .content :deep(h3) {
   font-size: 18px;
   font-weight: 600;
-  margin: 2.25em 0 0.75em;
+  margin: 2.1em 0 0.7em;
   line-height: 1.4;
-}
-
-.content :deep(h4),
-.content :deep(h5),
-.content :deep(h6) {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 2em 0 0.75em;
 }
 
 .content :deep(code) {
   font-family: var(--font-mono);
-  font-size: 0.85em;
+  font-size: 0.84em;
   background: var(--color-bg-subtle);
   border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 2px 6px;
+  border-radius: 5px;
+  padding: 1px 6px;
 }
 
 .content :deep(pre) {
   background: var(--color-code-bg);
   color: var(--color-code-text);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 18px 20px;
   overflow-x: auto;
   font-family: var(--font-mono);
   font-size: 13.5px;
   line-height: 1.7;
-  margin: 1.5em 0;
+  margin: 1.6em 0;
 }
 
 .content :deep(pre code) {
@@ -192,11 +298,11 @@ useHead({
 }
 
 .content :deep(blockquote) {
-  margin: 1.5em 0;
-  padding: 12px 20px;
-  border-left: 3px solid var(--color-border-strong);
+  margin: 1.6em 0;
+  padding: 14px 20px;
+  border-left: 3px solid var(--color-primary);
   background: var(--color-bg-subtle);
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 10px 10px 0;
   color: var(--color-text-secondary);
 }
 
@@ -213,34 +319,33 @@ useHead({
 }
 
 .content :deep(li) {
-  margin: 0.5em 0;
+  margin: 0.48em 0;
 }
 
 .content :deep(li::marker) {
-  color: var(--color-text-muted);
-}
-
-.content :deep(img) {
-  border-radius: 12px;
-  border: 1px solid var(--color-border);
+  color: var(--color-primary);
 }
 
 .content :deep(table) {
+  display: block;
   width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   font-size: 14px;
-  margin: 1.5em 0;
+  margin: 1.8em 0;
 }
 
 .content :deep(th),
 .content :deep(td) {
   border: 1px solid var(--color-border);
-  padding: 8px 12px;
+  padding: 9px 13px;
   text-align: left;
+  white-space: nowrap;
 }
 
 .content :deep(th) {
   background: var(--color-bg-subtle);
+  font-weight: 600;
 }
 
 .content :deep(hr) {
@@ -249,27 +354,48 @@ useHead({
   margin: 3em 0;
 }
 
-.content :deep(strong) {
-  font-weight: 600;
-}
-
-/* ---- 标签与文末 ---- */
 .tags {
-  margin-top: 48px;
+  margin-top: 44px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
 .tag-chip {
-  font-size: 12px;
-  text-transform: none;
-  letter-spacing: 0;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border);
+}
+
+.lab-callout {
+  margin-top: 44px;
+  padding: 20px 22px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.callout-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--color-accent);
+  margin-bottom: 4px;
+}
+
+.callout-text {
+  font-size: 14px;
+  color: var(--color-text-secondary);
 }
 
 .post-footer {
-  margin-top: 40px;
-  padding-top: 24px;
+  margin-top: 32px;
+  padding-top: 22px;
   border-top: 1px solid var(--color-border);
 }
 </style>
